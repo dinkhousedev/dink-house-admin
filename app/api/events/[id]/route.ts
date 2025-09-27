@@ -7,6 +7,7 @@ import {
   cancelEvent,
 } from "@/app/dashboard/session_booking/actions";
 import { EventFormData } from "@/types/events";
+import { requireAdminRole } from "@/lib/auth-helper";
 
 // GET /api/events/[id] - Get single event
 export async function GET(
@@ -14,6 +15,12 @@ export async function GET(
   { params }: { params: { id: string } },
 ) {
   try {
+    // Check authentication and authorization
+    const authResult = await requireAdminRole(request);
+
+    if (!authResult.success) {
+      return authResult.response!;
+    }
     const result = await getEvent(params.id);
 
     if (!result.success) {
@@ -40,6 +47,16 @@ export async function PUT(
   { params }: { params: { id: string } },
 ) {
   try {
+    // Check authentication and authorization - only managers and above can update events
+    const authResult = await requireAdminRole(request, [
+      "super_admin",
+      "admin",
+      "manager",
+    ]);
+
+    if (!authResult.success) {
+      return authResult.response!;
+    }
     const body: Partial<EventFormData> = await request.json();
 
     const result = await updateEvent(params.id, body);
@@ -69,6 +86,16 @@ export async function DELETE(
   { params }: { params: { id: string } },
 ) {
   try {
+    // Check authentication and authorization - only managers and above can delete events
+    const authResult = await requireAdminRole(request, [
+      "super_admin",
+      "admin",
+      "manager",
+    ]);
+
+    if (!authResult.success) {
+      return authResult.response!;
+    }
     // Check for soft delete (cancel) via query param
     const searchParams = request.nextUrl.searchParams;
     const cancel = searchParams.get("cancel") === "true";

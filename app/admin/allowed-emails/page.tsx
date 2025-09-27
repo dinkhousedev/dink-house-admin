@@ -24,6 +24,8 @@ import {
 import { Icon } from "@iconify/react";
 import { useDisclosure } from "@heroui/use-disclosure";
 
+import { ADMIN_ROLES } from "@/config/roles";
+
 interface AllowedEmail {
   id: string;
   email: string;
@@ -36,12 +38,20 @@ interface AllowedEmail {
   created_at: string;
 }
 
-const roles = [
-  { value: "manager", label: "Manager" },
-  { value: "admin", label: "Admin" },
-  { value: "coach", label: "Coach" },
-  { value: "viewer", label: "Viewer" },
-];
+const formatRoleLabel = (role: string): string =>
+  role
+    .split("_")
+    .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
+    .join(" ");
+
+const assignableRoles = ADMIN_ROLES.filter(
+  (role) => role !== "super_admin" && role !== "editor",
+);
+
+const roles = assignableRoles.map((role) => ({
+  value: role,
+  label: formatRoleLabel(role),
+}));
 
 export default function AllowedEmailsPage() {
   const [emails, setEmails] = useState<AllowedEmail[]>([]);

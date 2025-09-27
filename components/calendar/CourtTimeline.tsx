@@ -16,15 +16,14 @@ interface CourtTimelineProps {
   onSlotClick?: (court: Court, time: string) => void;
 }
 
-// Mock courts data - replace with actual data from API
-const mockCourts: Court[] = [
+// Default courts if none provided
+const defaultCourts: Court[] = [
   {
     id: "1",
     court_number: 1,
-    name: "Court 1 - Championship",
+    name: "Court 1",
     surface_type: "hard",
     status: "available",
-    max_capacity: 4,
   },
   {
     id: "2",
@@ -70,7 +69,7 @@ const mockCourts: Court[] = [
 
 export function CourtTimeline({
   date,
-  courts = mockCourts,
+  courts = defaultCourts,
   events = [],
   onEventClick,
   onSlotClick,

@@ -2,6 +2,8 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
+import { isAdminRole } from "@/config/roles";
+
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
@@ -32,7 +34,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data, error } = await supabase.schema("api").rpc("login", {
+    const { data, error } = await supabase.schema("api").rpc("login_safe", {
       email,
       password,
     });
@@ -47,9 +49,19 @@ export async function POST(request: NextRequest) {
     }
 
     if (!data?.success) {
+      // Pass through the specific error from the database
       return NextResponse.json(
         { error: data?.error ?? "Invalid credentials" },
         { status: 401 },
+      );
+    }
+
+    const userRole = data.user?.profile?.role || data.user?.role;
+
+    if (data.user?.user_type !== "admin" || !isAdminRole(userRole)) {
+      return NextResponse.json(
+        { error: "Access denied. Admin accounts only." },
+        { status: 403 },
       );
     }
 
@@ -71,9 +83,7 @@ export async function POST(request: NextRequest) {
       path: "/",
     });
 
-    // Store user info for middleware access
-    const userRole = data.user?.profile?.role || data.user?.role || "employee";
-
+    // Store user info for middleware access - use userRole already defined above
     cookieStore.set("user_role", userRole, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

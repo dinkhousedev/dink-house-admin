@@ -48,6 +48,12 @@ const navSections: NavSection[] = [
         icon: "solar:calendar-linear",
         href: "/dashboard/session_booking",
       },
+      {
+        key: "account-management",
+        label: "Account Management",
+        icon: "solar:user-bold-duotone",
+        href: "/dashboard/account_management",
+      },
     ],
   },
   {

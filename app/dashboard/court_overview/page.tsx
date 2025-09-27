@@ -18,7 +18,8 @@ import { ScrollShadow } from "@heroui/scroll-shadow";
 import { Icon } from "@iconify/react";
 import { format, parseISO } from "date-fns";
 
-import { getEvents, getCourts } from "@/app/dashboard/session_booking/actions";
+import { fetchEvents, type ApiEvent } from "@/lib/api/events";
+import { fetchCourts, type ApiCourt } from "@/lib/api/courts";
 import { Event, Court, EventColors } from "@/types/events";
 
 interface CourtWithBookings extends Court {
@@ -63,21 +64,64 @@ export default function CourtOverviewPage() {
       endOfDay.setHours(23, 59, 59, 999);
 
       const [courtsResult, eventsResult] = await Promise.all([
-        getCourts(),
-        getEvents(startOfDay, endOfDay),
+        fetchCourts(),
+        fetchEvents(startOfDay, endOfDay),
       ]);
 
       if (courtsResult.success && courtsResult.data) {
-        const courtsWithBookings = courtsResult.data.map((court) => {
-          const courtBookings =
-            eventsResult.data?.filter((event) =>
-              event.courts?.some(
-                (c: any) => c.court_number === court.court_number,
-              ),
-            ) || [];
+        const apiCourts = courtsResult.data as ApiCourt[];
+        const apiEvents = eventsResult.data as ApiEvent[];
+
+        // Transform API events to frontend format
+        const transformedEvents: Event[] = apiEvents.map((apiEvent) => ({
+          id: apiEvent.id,
+          title: apiEvent.title,
+          description: apiEvent.description,
+          event_type: apiEvent.event_type,
+          start_time: apiEvent.start_time,
+          end_time: apiEvent.end_time,
+          courts:
+            apiEvent.courts?.map((c) => ({
+              id: c.court_id,
+              court_number: c.court_number,
+              name: c.court_name,
+              surface_type: "",
+              status: "available",
+              is_primary: c.is_primary,
+            })) || [],
+          max_capacity: apiEvent.max_capacity,
+          min_capacity: apiEvent.min_capacity,
+          current_registrations: apiEvent.current_registrations || 0,
+          skill_levels: apiEvent.skill_levels || [],
+          member_only: apiEvent.member_only,
+          price_member: apiEvent.price_member,
+          price_guest: apiEvent.price_guest,
+          equipment_provided: apiEvent.equipment_provided,
+          special_instructions: apiEvent.special_instructions,
+          is_cancelled: apiEvent.is_cancelled,
+          cancellation_reason: apiEvent.cancellation_reason,
+          created_at: "",
+          updated_at: "",
+        }));
+
+        // Transform courts and add bookings
+        const courtsWithBookings = apiCourts.map((court) => {
+          const courtBookings = transformedEvents.filter((event) =>
+            event.courts?.some((c) => c.court_number === court.court_number),
+          );
+
+          const transformedCourt: Court = {
+            id: court.id,
+            court_number: court.court_number,
+            name: court.name || `Court ${court.court_number}`,
+            surface_type: court.surface_type,
+            status: court.status,
+            created_at: court.created_at,
+            updated_at: court.updated_at,
+          };
 
           return {
-            ...court,
+            ...transformedCourt,
             bookings: courtBookings.sort(
               (a, b) =>
                 new Date(a.start_time).getTime() -

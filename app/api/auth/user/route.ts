@@ -14,16 +14,17 @@ export async function GET() {
     if (!sessionToken?.value) {
       return NextResponse.json(
         { error: "Unauthorized - No session token", success: false },
-        { status: 401 }
+        { status: 401 },
       );
     }
 
     // Check if Supabase is configured
     if (!supabaseUrl || !serviceRoleKey) {
       console.error("Supabase configuration missing");
+
       return NextResponse.json(
         { error: "Authentication service not configured", success: false },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -41,9 +42,14 @@ export async function GET() {
 
     if (userError) {
       console.error("Error getting user by session:", userError);
+
       return NextResponse.json(
-        { error: "Failed to get user info", success: false, details: userError.message },
-        { status: 500 }
+        {
+          error: "Failed to get user info",
+          success: false,
+          details: userError.message,
+        },
+        { status: 500 },
       );
     }
 
@@ -57,13 +63,14 @@ export async function GET() {
     // If no user data found
     return NextResponse.json(
       { error: "User not found", success: false },
-      { status: 404 }
+      { status: 404 },
     );
   } catch (error) {
     console.error("User API error:", error);
+
     return NextResponse.json(
       { error: "Internal server error", success: false },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

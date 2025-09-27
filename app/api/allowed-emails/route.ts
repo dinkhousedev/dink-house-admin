@@ -1,8 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { requireAdminRole } from "@/lib/auth-helper";
+
 // Simple API endpoint for adding allowed emails via curl
 export async function POST(request: NextRequest) {
   try {
+    // Check authentication and authorization - only super_admin and admin can add allowed emails
+    const authResult = await requireAdminRole(request, [
+      "super_admin",
+      "admin",
+    ]);
+
+    if (!authResult.success) {
+      return authResult.response!;
+    }
     const body = await request.json();
 
     // Basic validation
@@ -92,6 +103,12 @@ export async function POST(request: NextRequest) {
 // GET endpoint to check if an email is allowed
 export async function GET(request: NextRequest) {
   try {
+    // Check authentication and authorization
+    const authResult = await requireAdminRole(request);
+
+    if (!authResult.success) {
+      return authResult.response!;
+    }
     const { searchParams } = new URL(request.url);
     const email = searchParams.get("email");
 

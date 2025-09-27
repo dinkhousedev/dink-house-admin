@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardBody, CardHeader } from "@heroui/card";
 import { Button } from "@heroui/button";
 import { Tabs, Tab } from "@heroui/tabs";
@@ -15,7 +15,14 @@ import { DayView } from "@/components/calendar/DayView";
 import { CourtTimeline } from "@/components/calendar/CourtTimeline";
 import { EventTemplates } from "@/components/events/EventTemplates";
 import { QuickEventModal } from "@/components/events/QuickEventModal";
-import { CalendarView, type CalendarViewOptions } from "@/types/events";
+import {
+  CalendarView,
+  type CalendarViewOptions,
+  type Event,
+  type Court,
+} from "@/types/events";
+import { fetchEvents, type ApiEvent } from "@/lib/api/events";
+import { fetchCourts, type ApiCourt } from "@/lib/api/courts";
 
 export default function SessionBookingPage() {
   const [viewOptions, setViewOptions] = useState<CalendarViewOptions>({
@@ -26,6 +33,102 @@ export default function SessionBookingPage() {
   const [isQuickCreateOpen, setIsQuickCreateOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
+  const [events, setEvents] = useState<Event[]>([]);
+  const [courts, setCourts] = useState<Court[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    loadEvents();
+    loadCourts();
+  }, [viewOptions.date]);
+
+  const loadEvents = async () => {
+    setLoading(true);
+    try {
+      // Get date range based on current view
+      const startDate = new Date(viewOptions.date);
+      const endDate = new Date(viewOptions.date);
+
+      if (viewOptions.view === "month") {
+        startDate.setDate(1);
+        endDate.setMonth(endDate.getMonth() + 1, 0);
+      } else if (viewOptions.view === "week") {
+        const day = startDate.getDay();
+
+        startDate.setDate(startDate.getDate() - day);
+        endDate.setDate(startDate.getDate() + 6);
+      } else {
+        endDate.setHours(23, 59, 59, 999);
+      }
+
+      const result = await fetchEvents(startDate, endDate);
+
+      if (result.success && result.data) {
+        // Transform API events to frontend Event type
+        const transformedEvents = (result.data as ApiEvent[]).map(
+          (apiEvent) => ({
+            id: apiEvent.id,
+            title: apiEvent.title,
+            description: apiEvent.description,
+            event_type: apiEvent.event_type,
+            start_time: apiEvent.start_time,
+            end_time: apiEvent.end_time,
+            courts:
+              apiEvent.courts?.map((c) => ({
+                id: c.court_id,
+                court_number: c.court_number,
+                name: c.court_name,
+                surface_type: "",
+                status: "available",
+                is_primary: c.is_primary,
+              })) || [],
+            max_capacity: apiEvent.max_capacity,
+            min_capacity: apiEvent.min_capacity,
+            current_registrations: apiEvent.current_registrations || 0,
+            skill_levels: apiEvent.skill_levels || [],
+            member_only: apiEvent.member_only,
+            price_member: apiEvent.price_member,
+            price_guest: apiEvent.price_guest,
+            equipment_provided: apiEvent.equipment_provided,
+            special_instructions: apiEvent.special_instructions,
+            is_cancelled: apiEvent.is_cancelled,
+            cancellation_reason: apiEvent.cancellation_reason,
+            created_at: "",
+            updated_at: "",
+          }),
+        );
+
+        setEvents(transformedEvents);
+      }
+    } catch (error) {
+      console.error("Error loading events:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadCourts = async () => {
+    try {
+      const result = await fetchCourts();
+
+      if (result.success && result.data) {
+        const apiCourts = result.data as ApiCourt[];
+        const transformedCourts: Court[] = apiCourts.map((court) => ({
+          id: court.id,
+          court_number: court.court_number,
+          name: court.name || `Court ${court.court_number}`,
+          surface_type: court.surface_type,
+          status: court.status,
+          created_at: court.created_at,
+          updated_at: court.updated_at,
+        }));
+
+        setCourts(transformedCourts);
+      }
+    } catch (error) {
+      console.error("Error loading courts:", error);
+    }
+  };
 
   const handleViewChange = (view: CalendarView) => {
     setViewOptions((prev) => ({ ...prev, view }));
@@ -228,6 +331,7 @@ export default function SessionBookingPage() {
             {viewOptions.view === "month" && (
               <CalendarGrid
                 date={viewOptions.date}
+                events={events}
                 onCellClick={handleQuickCreate}
                 onEventClick={(event) => {
                   /* Handle event click */
@@ -237,6 +341,7 @@ export default function SessionBookingPage() {
             {viewOptions.view === "week" && (
               <WeekView
                 date={viewOptions.date}
+                events={events}
                 onEventClick={(event) => {
                   /* Handle event click */
                 }}
@@ -246,6 +351,7 @@ export default function SessionBookingPage() {
             {viewOptions.view === "day" && (
               <DayView
                 date={viewOptions.date}
+                events={events}
                 onEventClick={(event) => {
                   /* Handle event click */
                 }}
@@ -254,7 +360,9 @@ export default function SessionBookingPage() {
             )}
             {viewOptions.view === "courts" && (
               <CourtTimeline
+                courts={courts}
                 date={viewOptions.date}
+                events={events}
                 onEventClick={(event) => {
                   /* Handle event click */
                 }}

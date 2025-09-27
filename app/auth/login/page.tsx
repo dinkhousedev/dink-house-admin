@@ -35,7 +35,33 @@ export default function LoginPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        setError(data.error || "Failed to log in");
+        // Display specific error messages from backend
+        const errorMessage = data.error || "Failed to log in";
+
+        // Check for specific error messages and provide user-friendly feedback
+        if (errorMessage.includes("Players cannot access")) {
+          setError(
+            "Players cannot access the admin platform. Please use the player app instead.",
+          );
+        } else if (errorMessage.includes("Account does not exist")) {
+          setError(
+            "Account does not exist. Please check your email or contact your administrator.",
+          );
+        } else if (errorMessage.includes("Invalid credentials")) {
+          setError("Invalid password. Please try again.");
+        } else if (errorMessage.includes("verify your email")) {
+          setError("Please verify your email address before logging in.");
+        } else if (errorMessage.includes("Account is inactive")) {
+          setError(
+            "Your account has been deactivated. Please contact your administrator.",
+          );
+        } else if (errorMessage.includes("locked")) {
+          setError(
+            "Account is temporarily locked due to multiple failed login attempts. Please try again later.",
+          );
+        } else {
+          setError(errorMessage);
+        }
 
         return;
       }
@@ -152,8 +178,15 @@ export default function LoginPage() {
             />
 
             {error && (
-              <div className="rounded-lg bg-danger-50/10 p-3 text-sm text-danger">
-                {error}
+              <div className="rounded-lg bg-danger-50/10 border border-danger/20 p-4">
+                <div className="flex gap-3">
+                  <Icon
+                    className="text-danger flex-shrink-0 mt-0.5"
+                    icon="solar:danger-triangle-bold"
+                    width={20}
+                  />
+                  <div className="text-sm text-danger">{error}</div>
+                </div>
               </div>
             )}
 
