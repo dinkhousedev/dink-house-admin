@@ -24,6 +24,8 @@ import {
 import { Icon } from "@iconify/react";
 import { useDisclosure } from "@heroui/use-disclosure";
 
+import { ADMIN_ROLES } from "@/config/roles";
+
 interface AllowedEmail {
   id: string;
   email: string;
@@ -36,12 +38,20 @@ interface AllowedEmail {
   created_at: string;
 }
 
-const roles = [
-  { value: "manager", label: "Manager" },
-  { value: "admin", label: "Admin" },
-  { value: "coach", label: "Coach" },
-  { value: "viewer", label: "Viewer" },
-];
+const formatRoleLabel = (role: string): string =>
+  role
+    .split("_")
+    .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
+    .join(" ");
+
+const assignableRoles = ADMIN_ROLES.filter(
+  (role) => role !== "super_admin" && role !== "editor",
+);
+
+const roles = assignableRoles.map((role) => ({
+  value: role,
+  label: formatRoleLabel(role),
+}));
 
 export default function AllowedEmailsPage() {
   const [emails, setEmails] = useState<AllowedEmail[]>([]);
@@ -66,7 +76,7 @@ export default function AllowedEmailsPage() {
       if (response.ok) {
         const data = await response.json();
 
-        setEmails(data);
+        setEmails(data.data);
       } else {
         console.error("Failed to fetch allowed emails");
       }
@@ -82,13 +92,19 @@ export default function AllowedEmailsPage() {
       const response = await fetch("/api/admin/allowed-emails", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newEmail),
+        body: JSON.stringify({
+          email: newEmail.email,
+          firstName: newEmail.first_name,
+          lastName: newEmail.last_name,
+          role: newEmail.role,
+          notes: newEmail.notes,
+        }),
       });
 
       if (response.ok) {
         const addedEmail = await response.json();
 
-        setEmails([addedEmail, ...emails]);
+        setEmails([addedEmail.data, ...emails]);
         setNewEmail({
           email: "",
           first_name: "",
@@ -115,7 +131,7 @@ export default function AllowedEmailsPage() {
 
     try {
       const response = await fetch(`/api/admin/allowed-emails?id=${id}`, {
-        method: "PATCH",
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ is_active: !email.is_active }),
       });
@@ -136,18 +152,22 @@ export default function AllowedEmailsPage() {
   };
 
   const handleDelete = async (id: string) => {
+    const email = emails.find((e) => e.id === id);
+    
+    if (!email) return;
+
     if (
       confirm(
         "Are you sure you want to remove this email from the allowed list?",
       )
     ) {
       try {
-        const response = await fetch(`/api/admin/allowed-emails?id=${id}`, {
+        const response = await fetch(`/api/admin/allowed-emails?email=${encodeURIComponent(email.email)}`, {
           method: "DELETE",
         });
 
         if (response.ok) {
-          setEmails(emails.filter((email) => email.id !== id));
+          setEmails(emails.filter((e) => e.id !== id));
         } else {
           alert("Failed to delete email");
         }

@@ -6,10 +6,17 @@ import {
   getCourts,
 } from "@/app/dashboard/session_booking/actions";
 import { EventFormData } from "@/types/events";
+import { requireAdminRole } from "@/lib/auth-helper";
 
 // GET /api/events - Fetch all events
 export async function GET(request: NextRequest) {
   try {
+    // Check authentication and authorization
+    const authResult = await requireAdminRole(request);
+
+    if (!authResult.success) {
+      return authResult.response!;
+    }
     const searchParams = request.nextUrl.searchParams;
     const startDate = searchParams.get("startDate");
     const endDate = searchParams.get("endDate");
@@ -41,6 +48,16 @@ export async function GET(request: NextRequest) {
 // POST /api/events - Create new event
 export async function POST(request: NextRequest) {
   try {
+    // Check authentication and authorization - only managers and above can create events
+    const authResult = await requireAdminRole(request, [
+      "super_admin",
+      "admin",
+      "manager",
+    ]);
+
+    if (!authResult.success) {
+      return authResult.response!;
+    }
     const body: EventFormData = await request.json();
 
     // Basic validation

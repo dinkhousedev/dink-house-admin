@@ -1,7 +1,6 @@
 import type { NextRequest } from "next/server";
 
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
 
 export async function middleware(request: NextRequest) {
   // Get session token cookie
@@ -22,11 +21,8 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith(route),
   );
 
-  // API routes and debug routes should not be redirected
-  if (
-    pathname.startsWith("/api/") ||
-    pathname.startsWith("/dashboard/debug-")
-  ) {
+  // API routes should not be redirected
+  if (pathname.startsWith("/api/")) {
     return NextResponse.next();
   }
 
@@ -103,8 +99,8 @@ export async function middleware(request: NextRequest) {
 
   // Redirect to appropriate dashboard if accessing auth pages while authenticated
   if (isAuthenticated && isPublicRoute) {
-    const userRole = request.cookies.get("user_role");
-    const role = userRole?.value || "employee";
+    const rawRole = request.cookies.get("user_role")?.value;
+    const role = isAdminRole(rawRole) ? rawRole : "employee";
 
     if (["super_admin", "admin", "manager"].includes(role)) {
       return NextResponse.redirect(new URL("/", request.url));
@@ -115,8 +111,8 @@ export async function middleware(request: NextRequest) {
 
   // Check role-based access for admin routes
   if (isAuthenticated && pathname.startsWith("/admin")) {
-    const userRole = request.cookies.get("user_role");
-    const role = userRole?.value || "employee";
+    const rawRole = request.cookies.get("user_role")?.value;
+    const role = isAdminRole(rawRole) ? rawRole : "employee";
 
     if (!["super_admin", "admin", "manager"].includes(role)) {
       return NextResponse.redirect(new URL("/employee/dashboard", request.url));

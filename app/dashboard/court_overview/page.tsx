@@ -18,11 +18,7 @@ import { ScrollShadow } from "@heroui/scroll-shadow";
 import { Icon } from "@iconify/react";
 import { format, parseISO } from "date-fns";
 
-import {
-  getEvents,
-  getCourts,
-  getOpenPlayInstances,
-} from "@/app/dashboard/session_booking/actions";
+import { getEvents, getCourts } from "@/app/dashboard/session_booking/actions";
 import { Event, Court, EventColors } from "@/types/events";
 import { OpenPlayEditModal } from "@/components/events/OpenPlayEditModal";
 import { EventEditModal } from "@/components/events/EventEditModal";
@@ -78,46 +74,30 @@ export default function CourtOverviewPage() {
   const fetchCourtsAndBookings = async () => {
     setLoading(true);
     try {
-      // Format date as YYYY-MM-DD to avoid timezone conversion issues
-      const year = selectedDate.getFullYear();
-      const month = String(selectedDate.getMonth() + 1).padStart(2, "0");
-      const day = String(selectedDate.getDate()).padStart(2, "0");
-      const dateStr = `${year}-${month}-${day}`;
+      const startOfDay = new Date(selectedDate);
 
-      // Create ISO timestamp strings for the selected day (no timezone conversion)
-      const startOfDayStr = `${dateStr}T00:00:00`;
-      const endOfDayStr = `${dateStr}T23:59:59`;
+      startOfDay.setHours(0, 0, 0, 0);
 
-      // Fetch courts, regular events, AND open play sessions
-      const [courtsResult, eventsResult, openPlayResult] = await Promise.all([
+      const endOfDay = new Date(selectedDate);
+
+      endOfDay.setHours(23, 59, 59, 999);
+
+      const [courtsResult, eventsResult] = await Promise.all([
         getCourts(),
-        getEvents(startOfDayStr, endOfDayStr),
-        getOpenPlayInstances(dateStr, dateStr),
+        getEvents(startOfDay, endOfDay),
       ]);
 
       if (courtsResult.success && courtsResult.data) {
-        const regularEvents = eventsResult.data || [];
-        const openPlaySessions = openPlayResult.data || [];
-
-        // Merge both event types
-        const allEvents = [...regularEvents, ...openPlaySessions];
-
-        console.log("[CourtOverview] Regular events:", regularEvents.length);
-        console.log(
-          "[CourtOverview] Open play sessions:",
-          openPlaySessions.length,
-        );
-
         const courtsWithBookings = courtsResult.data.map((court) => {
           const courtBookings =
-            allEvents.filter((event) =>
+            eventsResult.data?.filter((event) =>
               event.courts?.some(
                 (c: any) => c.court_number === court.court_number,
               ),
             ) || [];
 
           return {
-            ...court,
+            ...transformedCourt,
             bookings: courtBookings.sort(
               (a, b) =>
                 new Date(a.start_time).getTime() -

@@ -1,32 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 
+import { ADMIN_ROLES, DEFAULT_ADMIN_ROLE, isAdminRole } from "@/config/roles";
 import { createClient } from "@/lib/supabase/server";
+import { requireAdminRole } from "@/lib/auth-helper";
 
 // GET - List all allowed emails
 export async function GET(request: NextRequest) {
   try {
-    // Check if user is authenticated and is admin
-    const cookieStore = await cookies();
-    const sessionCookie = cookieStore.get("session");
+    // Check authentication and authorization - managers and above can view allowed emails
+    const authResult = await requireAdminRole(request, [
+      "super_admin",
+      "admin",
+      "manager",
+    ]);
 
-    if (!sessionCookie) {
-      return NextResponse.json(
-        { error: "Unauthorized - No session" },
-        { status: 401 },
-      );
-    }
-
-    // Decode session to check role
-    const sessionData = JSON.parse(
-      Buffer.from(sessionCookie.value, "base64").toString(),
-    );
-
-    if (sessionData.role !== "admin" && sessionData.role !== "manager") {
-      return NextResponse.json(
-        { error: "Forbidden - Admin or Manager access required" },
-        { status: 403 },
-      );
+    if (!authResult.success) {
+      return authResult.response!;
     }
 
     const supabase = await createClient();
@@ -64,27 +53,15 @@ export async function GET(request: NextRequest) {
 // POST - Add new allowed email
 export async function POST(request: NextRequest) {
   try {
-    // Check if user is authenticated and is admin
-    const cookieStore = await cookies();
-    const sessionCookie = cookieStore.get("session");
+    // Check authentication and authorization - managers and above can add allowed emails
+    const authResult = await requireAdminRole(request, [
+      "super_admin",
+      "admin",
+      "manager",
+    ]);
 
-    if (!sessionCookie) {
-      return NextResponse.json(
-        { error: "Unauthorized - No session" },
-        { status: 401 },
-      );
-    }
-
-    // Decode session to check role
-    const sessionData = JSON.parse(
-      Buffer.from(sessionCookie.value, "base64").toString(),
-    );
-
-    if (sessionData.role !== "admin" && sessionData.role !== "manager") {
-      return NextResponse.json(
-        { error: "Forbidden - Admin or Manager access required" },
-        { status: 403 },
-      );
+    if (!authResult.success) {
+      return authResult.response!;
     }
 
     const body = await request.json();
@@ -106,11 +83,15 @@ export async function POST(request: NextRequest) {
     }
 
     // Validate role if provided
-    const validRoles = ["admin", "manager", "coach", "viewer"];
+    const assignableRoles = ADMIN_ROLES.filter(
+      (adminRole) => adminRole !== "super_admin" && adminRole !== "editor",
+    );
 
-    if (role && !validRoles.includes(role)) {
+    if (role && (!isAdminRole(role) || !assignableRoles.includes(role))) {
       return NextResponse.json(
-        { error: `Invalid role. Must be one of: ${validRoles.join(", ")}` },
+        {
+          error: `Invalid role. Must be one of: ${assignableRoles.join(", ")}`,
+        },
         { status: 400 },
       );
     }
@@ -138,7 +119,10 @@ export async function POST(request: NextRequest) {
             is_active: true,
             first_name: firstName || null,
             last_name: lastName || null,
-            role: role || "viewer",
+            role:
+              role && isAdminRole(role) && assignableRoles.includes(role)
+                ? role
+                : DEFAULT_ADMIN_ROLE,
             notes: notes || null,
             updated_at: new Date().toISOString(),
           })
@@ -170,9 +154,12 @@ export async function POST(request: NextRequest) {
         email: email.toLowerCase(),
         first_name: firstName || null,
         last_name: lastName || null,
-        role: role || "viewer",
+        role:
+          role && isAdminRole(role) && assignableRoles.includes(role)
+            ? role
+            : DEFAULT_ADMIN_ROLE,
         notes: notes || null,
-        added_by: sessionData.email, // Store who added this email
+        added_by: authResult.user?.email || null, // Store who added this email
         is_active: true,
       })
       .select()
@@ -202,30 +189,89 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// DELETE - Remove or deactivate allowed email
-export async function DELETE(request: NextRequest) {
+// PUT - Update allowed email (currently supports is_active toggle)
+export async function PUT(request: NextRequest) {
   try {
-    // Check if user is authenticated and is admin
-    const cookieStore = await cookies();
-    const sessionCookie = cookieStore.get("session");
+    // Check authentication and authorization - managers and above can update allowed emails
+    const authResult = await requireAdminRole(request, [
+      "super_admin",
+      "admin",
+      "manager",
+    ]);
 
-    if (!sessionCookie) {
+    if (!authResult.success) {
+      return authResult.response!;
+    }
+
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get("id");
+
+    if (!id) {
       return NextResponse.json(
-        { error: "Unauthorized - No session" },
-        { status: 401 },
+        { error: "ID parameter is required" },
+        { status: 400 },
       );
     }
 
-    // Decode session to check role
-    const sessionData = JSON.parse(
-      Buffer.from(sessionCookie.value, "base64").toString(),
-    );
+    const body = await request.json();
+    const { is_active } = body;
 
-    if (sessionData.role !== "admin") {
+    // Validate that is_active is a boolean
+    if (typeof is_active !== "boolean") {
       return NextResponse.json(
-        { error: "Forbidden - Admin access required" },
-        { status: 403 },
+        { error: "is_active must be a boolean" },
+        { status: 400 },
       );
+    }
+
+    const supabase = await createClient();
+
+    // Update the email
+    const { data: updatedEmail, error: updateError } = await supabase
+      .from("allowed_emails")
+      .update({
+        is_active,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", id)
+      .select()
+      .single();
+
+    if (updateError) {
+      console.error("Error updating allowed email:", updateError);
+
+      return NextResponse.json(
+        { error: "Failed to update allowed email" },
+        { status: 500 },
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: "Email updated successfully",
+      data: updatedEmail,
+    });
+  } catch (error) {
+    console.error("Error in PUT /api/admin/allowed-emails:", error);
+
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 },
+    );
+  }
+}
+
+// DELETE - Remove or deactivate allowed email
+export async function DELETE(request: NextRequest) {
+  try {
+    // Check authentication and authorization - only admins can delete allowed emails
+    const authResult = await requireAdminRole(request, [
+      "super_admin",
+      "admin",
+    ]);
+
+    if (!authResult.success) {
+      return authResult.response!;
     }
 
     const { searchParams } = new URL(request.url);

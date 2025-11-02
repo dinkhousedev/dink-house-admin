@@ -48,11 +48,30 @@ const navSections: NavSection[] = [
         icon: "solar:calendar-linear",
         href: "/dashboard/session_booking",
       },
+    ],
+  },
+  {
+    key: "point-of-sale",
+    title: "Point-of-Sale",
+    items: [
+      { key: "merchandise", label: "Merchandise", icon: "solar:t-shirt-bold" },
+      { key: "rentals", label: "Rentals", icon: "solar:tennis-outline" },
+      { key: "open-play", label: "Open Play", icon: "solar:cart-3-linear" },
+    ],
+  },
+  {
+    key: "employees",
+    title: "Employee Management",
+    items: [
       {
-        key: "open-play",
-        label: "Open Play Playground",
-        icon: "solar:calendar-bold",
-        href: "/dashboard/open-play-playground",
+        key: "employee-dashboard",
+        label: "My Dashboard",
+        icon: "solar:user-bold-duotone",
+      },
+      {
+        key: "employee-roster",
+        label: "Employee Roster",
+        icon: "solar:users-group-two-rounded-outline",
       },
       {
         key: "live-events",

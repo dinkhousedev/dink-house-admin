@@ -22,27 +22,61 @@ interface CourtTimelineProps {
   onSlotClick?: (court: Court, time: string) => void;
 }
 
-interface CourtAllocation {
-  schedule_block_id: string;
-  schedule_block_name: string;
-  start_time: string;
-  end_time: string;
-  session_type: string;
-  court_id: string;
-  court_number: number;
-  court_name: string;
-  surface_type: string;
-  skill_level_min: string;
-  skill_level_max: string;
-  skill_level_label: string;
-  is_mixed_level: boolean;
-  sort_order: number;
-}
+// Default courts if none provided
+const defaultCourts: Court[] = [
+  {
+    id: "1",
+    court_number: 1,
+    name: "Court 1",
+    surface_type: "hard",
+    status: "available",
+  },
+  {
+    id: "2",
+    court_number: 2,
+    name: "Court 2 - Tournament",
+    surface_type: "hard",
+    status: "available",
+    max_capacity: 4,
+  },
+  {
+    id: "3",
+    court_number: 3,
+    name: "Court 3 - Practice",
+    surface_type: "hard",
+    status: "available",
+    max_capacity: 4,
+  },
+  {
+    id: "4",
+    court_number: 4,
+    name: "Court 4 - Practice",
+    surface_type: "hard",
+    status: "available",
+    max_capacity: 4,
+  },
+  {
+    id: "5",
+    court_number: 5,
+    name: "Court 5 - Indoor",
+    surface_type: "indoor",
+    status: "available",
+    max_capacity: 4,
+  },
+  {
+    id: "6",
+    court_number: 6,
+    name: "Court 6 - Indoor",
+    surface_type: "indoor",
+    status: "available",
+    max_capacity: 4,
+  },
+];
 
 export function CourtTimeline({
   date,
-  courts: propCourts,
-  events: propEvents,
+  courts = defaultCourts,
+  events = [],
   onEventClick,
   onSlotClick,
 }: CourtTimelineProps) {

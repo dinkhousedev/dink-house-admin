@@ -26,18 +26,31 @@ export default function LoginPage() {
       console.log("Attempting Google OAuth...");
       console.log("Redirect URL:", redirectUrl);
 
-      const { data, error: signInError } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: redirectUrl,
-        },
-      });
+      const data = await response.json();
 
-      console.log("OAuth response:", { data, error: signInError });
+      if (!response.ok) {
+        setError(data.error || "Failed to log in");
 
-      if (signInError) {
-        setError(signInError.message || "Failed to initiate Google sign-in");
-        setIsLoading(false);
+        return;
+      }
+
+      if (data.success) {
+        // Store user data in localStorage
+        localStorage.setItem("user", JSON.stringify(data.user));
+
+        // Redirect based on role
+        const userRole = data.user?.profile?.role || data.user?.role;
+
+        if (
+          userRole === "super_admin" ||
+          userRole === "admin" ||
+          userRole === "manager"
+        ) {
+          router.push("/");
+        } else {
+          router.push("/employee/dashboard");
+        }
+        router.refresh();
       }
     } catch (err) {
       console.error("OAuth error:", err);
@@ -72,11 +85,20 @@ export default function LoginPage() {
             </p>
           </div>
 
-          {error && (
-            <div className="rounded-lg bg-danger-50/10 p-3 text-sm text-danger">
-              {error}
+            {error && (
+              <div className="rounded-lg bg-danger-50/10 p-3 text-sm text-danger">
+                {error}
+              </div>
+            )}
+
+            <div className="flex items-center justify-between">
+              <Link
+                className="text-sm text-default-500 hover:text-dink-lime"
+                href="/auth/forgot-password"
+              >
+                Forgot password?
+              </Link>
             </div>
-          )}
 
           <Button
             className="w-full bg-white text-gray-800 hover:bg-gray-100"

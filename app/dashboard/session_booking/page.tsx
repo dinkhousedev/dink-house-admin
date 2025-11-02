@@ -23,10 +23,9 @@ import { CalendarGrid } from "@/components/calendar/CalendarGrid";
 import { WeekView } from "@/components/calendar/WeekView";
 import { DayView } from "@/components/calendar/DayView";
 import { CourtTimeline } from "@/components/calendar/CourtTimeline";
-import { StaffBookingModal } from "@/components/events/StaffBookingModal";
-import { OpenPlayEditModal } from "@/components/events/OpenPlayEditModal";
-import { EventEditModal } from "@/components/events/EventEditModal";
-import { CalendarView, type CalendarViewOptions, Event } from "@/types/events";
+import { EventTemplates } from "@/components/events/EventTemplates";
+import { QuickEventModal } from "@/components/events/QuickEventModal";
+import { CalendarView, type CalendarViewOptions } from "@/types/events";
 
 export default function SessionBookingPage() {
   const [viewOptions, setViewOptions] = useState<CalendarViewOptions>({
@@ -37,28 +36,6 @@ export default function SessionBookingPage() {
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
-  const [selectedCourt, setSelectedCourt] = useState<string | null>(null);
-  const [events, setEvents] = useState<Event[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  // Open Play Edit Modal State
-  const [isOpenPlayEditOpen, setIsOpenPlayEditOpen] = useState(false);
-  const [editOpenPlayId, setEditOpenPlayId] = useState<string | null>(null);
-  const [editOpenPlayInstanceDate, setEditOpenPlayInstanceDate] = useState<
-    string | null
-  >(null);
-  const [editOpenPlayMode, setEditOpenPlayMode] = useState<
-    "series" | "instance"
-  >("series");
-
-  // Open Play Choice Modal State
-  const [isOpenPlayChoiceModalOpen, setIsOpenPlayChoiceModalOpen] =
-    useState(false);
-  const [pendingOpenPlayEvent, setPendingOpenPlayEvent] = useState<any>(null);
-
-  // Regular Event Edit Modal State
-  const [isEventEditOpen, setIsEventEditOpen] = useState(false);
-  const [editEvent, setEditEvent] = useState<Event | null>(null);
 
   const handleViewChange = (view: CalendarView) => {
     setViewOptions((prev) => ({ ...prev, view }));
@@ -428,53 +405,44 @@ export default function SessionBookingPage() {
           </CardHeader>
 
           <CardBody className="overflow-hidden p-0">
-            {loading ? (
-              <div className="flex items-center justify-center h-96">
-                <div className="text-center">
-                  <div className="text-default-500">Loading events...</div>
-                </div>
-              </div>
-            ) : (
-              <>
-                {/* Calendar Views */}
-                {viewOptions.view === "month" && (
-                  <CalendarGrid
-                    date={viewOptions.date}
-                    events={events}
-                    onCellClick={handleQuickCreate}
-                    onEventClick={handleEventClick}
-                    onShowMore={handleShowMore}
-                  />
-                )}
-                {viewOptions.view === "week" && (
-                  <WeekView
-                    date={viewOptions.date}
-                    events={events}
-                    onEventClick={handleEventClick}
-                    onEventDrop={handleEventDrop}
-                    onSlotClick={handleQuickCreate}
-                  />
-                )}
-                {viewOptions.view === "day" && (
-                  <DayView
-                    date={viewOptions.date}
-                    events={events}
-                    onEventClick={handleEventClick}
-                    onEventDrop={handleEventDrop}
-                    onSlotClick={handleQuickCreate}
-                  />
-                )}
-                {viewOptions.view === "courts" && (
-                  <CourtTimeline
-                    date={viewOptions.date}
-                    events={events}
-                    onEventClick={handleEventClick}
-                    onSlotClick={(court, time) => {
-                      handleQuickCreate(viewOptions.date, time, court.id);
-                    }}
-                  />
-                )}
-              </>
+            {/* Calendar Views */}
+            {viewOptions.view === "month" && (
+              <CalendarGrid
+                date={viewOptions.date}
+                onCellClick={handleQuickCreate}
+                onEventClick={(event) => {
+                  /* Handle event click */
+                }}
+              />
+            )}
+            {viewOptions.view === "week" && (
+              <WeekView
+                date={viewOptions.date}
+                onEventClick={(event) => {
+                  /* Handle event click */
+                }}
+                onSlotClick={handleQuickCreate}
+              />
+            )}
+            {viewOptions.view === "day" && (
+              <DayView
+                date={viewOptions.date}
+                onEventClick={(event) => {
+                  /* Handle event click */
+                }}
+                onSlotClick={handleQuickCreate}
+              />
+            )}
+            {viewOptions.view === "courts" && (
+              <CourtTimeline
+                date={viewOptions.date}
+                onEventClick={(event) => {
+                  /* Handle event click */
+                }}
+                onSlotClick={(court, time) => {
+                  /* Handle court slot click */
+                }}
+              />
             )}
           </CardBody>
         </Card>
