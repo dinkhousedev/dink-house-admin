@@ -3,12 +3,13 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const serviceRoleKey = process.env.SUPABASE_SERVICE_KEY;
 
 export async function GET() {
   try {
     const cookieStore = await cookies();
     const sessionToken = cookieStore.get("session_token");
+    const refreshToken = cookieStore.get("refresh_token");
 
     // If no session token, return unauthorized immediately
     if (!sessionToken?.value) {
@@ -42,28 +43,25 @@ export async function GET() {
 
     if (userError) {
       console.error("Error getting user by session:", userError);
-
       return NextResponse.json(
-        {
-          error: "Failed to get user info",
-          success: false,
-          details: userError.message,
-        },
-        { status: 500 },
+        { error: "Failed to get user info", success: false, details: userError.message },
+        { status: 500 }
       );
     }
 
-    if (userData?.success && userData?.user) {
-      return NextResponse.json({
-        success: true,
-        user: userData.user,
-      });
+    if (!allowedEmail) {
+      console.error("User not found in allowed_emails:", authUser.email);
+
+      return NextResponse.json(
+        { error: "User not authorized", success: false },
+        { status: 403 },
+      );
     }
 
     // If no user data found
     return NextResponse.json(
       { error: "User not found", success: false },
-      { status: 404 },
+      { status: 404 }
     );
   } catch (error) {
     console.error("User API error:", error);
