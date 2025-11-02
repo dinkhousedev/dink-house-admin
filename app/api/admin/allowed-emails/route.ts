@@ -189,6 +189,78 @@ export async function POST(request: NextRequest) {
   }
 }
 
+// PUT - Update allowed email (currently supports is_active toggle)
+export async function PUT(request: NextRequest) {
+  try {
+    // Check authentication and authorization - managers and above can update allowed emails
+    const authResult = await requireAdminRole(request, [
+      "super_admin",
+      "admin",
+      "manager",
+    ]);
+
+    if (!authResult.success) {
+      return authResult.response!;
+    }
+
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get("id");
+
+    if (!id) {
+      return NextResponse.json(
+        { error: "ID parameter is required" },
+        { status: 400 },
+      );
+    }
+
+    const body = await request.json();
+    const { is_active } = body;
+
+    // Validate that is_active is a boolean
+    if (typeof is_active !== "boolean") {
+      return NextResponse.json(
+        { error: "is_active must be a boolean" },
+        { status: 400 },
+      );
+    }
+
+    const supabase = await createClient();
+
+    // Update the email
+    const { data: updatedEmail, error: updateError } = await supabase
+      .from("allowed_emails")
+      .update({
+        is_active,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", id)
+      .select()
+      .single();
+
+    if (updateError) {
+      console.error("Error updating allowed email:", updateError);
+
+      return NextResponse.json(
+        { error: "Failed to update allowed email" },
+        { status: 500 },
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: "Email updated successfully",
+      data: updatedEmail,
+    });
+  } catch (error) {
+    console.error("Error in PUT /api/admin/allowed-emails:", error);
+
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 },
+    );
+  }
+}
+
 // DELETE - Remove or deactivate allowed email
 export async function DELETE(request: NextRequest) {
   try {
